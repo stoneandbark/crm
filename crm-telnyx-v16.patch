@@ -1,0 +1,1202 @@
+diff --git a/crm/fcrm/doctype/crm_call_log/crm_call_log.json b/crm/fcrm/doctype/crm_call_log/crm_call_log.json
+index af6d86e..5e0b2bf 100644
+--- a/crm/fcrm/doctype/crm_call_log/crm_call_log.json
++++ b/crm/fcrm/doctype/crm_call_log/crm_call_log.json
+@@ -151,7 +151,7 @@
+    "in_list_view": 1,
+    "in_standard_filter": 1,
+    "label": "Telephony Medium",
+-   "options": "\nManual\nTwilio\nExotel",
++   "options": "\nManual\nTwilio\nExotel\nTelnyx",
+    "read_only": 1
+   },
+   {
+@@ -161,7 +161,7 @@
+  ],
+  "index_web_pages_for_search": 1,
+  "links": [],
+- "modified": "2026-11-08 12:00:00.000000",
++ "modified": "2026-12-27 16:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "FCRM",
+  "name": "CRM Call Log",
+diff --git a/crm/fcrm/doctype/crm_call_log/crm_call_log.py b/crm/fcrm/doctype/crm_call_log/crm_call_log.py
+index 7958e79..20af993 100644
+--- a/crm/fcrm/doctype/crm_call_log/crm_call_log.py
++++ b/crm/fcrm/doctype/crm_call_log/crm_call_log.py
+@@ -43,7 +43,7 @@ class CRMCallLog(Document):
+ 			"Queued",
+ 			"Canceled",
+ 		]
+-		telephony_medium: DF.Literal["", "Manual", "Twilio", "Exotel"]
++		telephony_medium: DF.Literal["", "Manual", "Twilio", "Exotel", "Telnyx"]
+ 		to: DF.Data
+ 		type: DF.Literal["Incoming", "Outgoing"]
+ 	# end: auto-generated types
+diff --git a/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json b/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json
+index 903f50d..3036034 100644
+--- a/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json
++++ b/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json
+@@ -16,6 +16,9 @@
+   "call_receiving_device",
+   "column_break_aydj",
+   "exotel_number",
++  "telnyx_number",
++  "telnyx_credential_id",
++  "telnyx_sip_username",
+   "section_break_phlq",
+   "phone_nos"
+  ],
+@@ -85,7 +88,7 @@
+    "fieldname": "default_medium",
+    "fieldtype": "Select",
+    "label": "Default Medium",
+-   "options": "\nTwilio\nExotel"
++   "options": "\nTwilio\nExotel\nTelnyx"
+   },
+   {
+    "default": "Computer",
+@@ -93,11 +96,33 @@
+    "fieldtype": "Select",
+    "label": "Device",
+    "options": "Computer\nPhone"
++  },
++  {
++   "fieldname": "telnyx_number",
++   "fieldtype": "Data",
++   "options": "Phone",
++   "label": "Telnyx Number"
++  },
++  {
++   "fieldname": "telnyx_credential_id",
++   "fieldtype": "Data",
++   "permlevel": 1,
++   "read_only": 1,
++   "hidden": 1,
++   "label": "Telnyx Credential ID"
++  },
++  {
++   "fieldname": "telnyx_sip_username",
++   "fieldtype": "Data",
++   "permlevel": 1,
++   "read_only": 1,
++   "hidden": 1,
++   "label": "Telnyx SIP Username"
+   }
+  ],
+  "index_web_pages_for_search": 1,
+  "links": [],
+- "modified": "2026-08-04 19:22:17.000846",
++ "modified": "2026-12-27 16:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "FCRM",
+  "name": "CRM Telephony Agent",
+diff --git a/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py b/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py
+index 96acec4..caaa62f 100644
+--- a/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py
++++ b/crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py
+@@ -18,10 +18,13 @@ class CRMTelephonyAgent(Document):
+ 		from crm.fcrm.doctype.crm_telephony_phone.crm_telephony_phone import CRMTelephonyPhone
+ 
+ 		call_receiving_device: DF.Literal["Computer", "Phone"]
+-		default_medium: DF.Literal["", "Twilio", "Exotel"]
++		default_medium: DF.Literal["", "Twilio", "Exotel", "Telnyx"]
+ 		exotel_number: DF.Data | None
+ 		mobile_no: DF.Data | None
+ 		phone_nos: DF.Table[CRMTelephonyPhone]
++		telnyx_credential_id: DF.Data | None
++		telnyx_number: DF.Data | None
++		telnyx_sip_username: DF.Data | None
+ 		twilio_number: DF.Data | None
+ 		user: DF.Link
+ 		user_name: DF.Data | None
+diff --git a/crm/fcrm/doctype/crm_telnyx_settings/__init__.py b/crm/fcrm/doctype/crm_telnyx_settings/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.js b/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.js
+new file mode 100644
+index 0000000..44085ec
+--- /dev/null
++++ b/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.js
+@@ -0,0 +1,2 @@
++// Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
++// For license information, please see license.txt
+diff --git a/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.json b/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.json
+new file mode 100644
+index 0000000..b55d79c
+--- /dev/null
++++ b/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.json
+@@ -0,0 +1,91 @@
++{
++ "actions": [],
++ "creation": "2026-12-27 16:00:00.000000",
++ "doctype": "DocType",
++ "engine": "InnoDB",
++ "field_order": [
++  "enabled",
++  "record_calls",
++  "section_break_api",
++  "api_key",
++  "public_key",
++  "column_break_ids",
++  "credential_connection_id",
++  "call_control_app_id"
++ ],
++ "fields": [
++  {
++   "fieldname": "enabled",
++   "fieldtype": "Check",
++   "default": "0",
++   "label": "Enabled"
++  },
++  {
++   "fieldname": "record_calls",
++   "fieldtype": "Check",
++   "default": "0",
++   "label": "Record Calls"
++  },
++  {
++   "fieldname": "section_break_api",
++   "fieldtype": "Section Break"
++  },
++  {
++   "fieldname": "api_key",
++   "fieldtype": "Password",
++   "label": "API Key"
++  },
++  {
++   "fieldname": "public_key",
++   "fieldtype": "Data",
++   "label": "Public Key"
++  },
++  {
++   "fieldname": "column_break_ids",
++   "fieldtype": "Column Break"
++  },
++  {
++   "fieldname": "credential_connection_id",
++   "fieldtype": "Data",
++   "label": "Credential Connection ID"
++  },
++  {
++   "fieldname": "call_control_app_id",
++   "fieldtype": "Data",
++   "label": "Call Control Application ID"
++  }
++ ],
++ "issingle": 1,
++ "links": [],
++ "modified": "2026-12-27 16:00:00.000000",
++ "modified_by": "Administrator",
++ "module": "FCRM",
++ "name": "CRM Telnyx Settings",
++ "owner": "Administrator",
++ "permissions": [
++  {
++   "create": 1,
++   "delete": 1,
++   "email": 1,
++   "print": 1,
++   "read": 1,
++   "role": "System Manager",
++   "share": 1,
++   "write": 1
++  },
++  {
++   "create": 1,
++   "delete": 1,
++   "email": 1,
++   "print": 1,
++   "read": 1,
++   "role": "Sales Manager",
++   "share": 1,
++   "write": 1
++  }
++ ],
++ "sort_field": "modified",
++ "sort_order": "DESC",
++ "states": [],
++ "track_changes": 1
++}
+diff --git a/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.py b/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.py
+new file mode 100644
+index 0000000..2a64173
+--- /dev/null
++++ b/crm/fcrm/doctype/crm_telnyx_settings/crm_telnyx_settings.py
+@@ -0,0 +1,13 @@
++import frappe
++from frappe import _
++from frappe.model.document import Document
++
++
++class CRMTelnyxSettings(Document):
++	def validate(self):
++		if not self.enabled:
++			return
++		required = ("api_key", "public_key", "credential_connection_id", "call_control_app_id")
++		missing = [self.meta.get_label(f) for f in required if not self.get(f)]
++		if missing:
++			frappe.throw(_("Required to enable Telnyx: {0}").format(", ".join(missing)))
+diff --git a/crm/integrations/api.py b/crm/integrations/api.py
+index 8a37a1e..1a4d618 100644
+--- a/crm/integrations/api.py
++++ b/crm/integrations/api.py
+@@ -51,6 +51,7 @@ def is_call_integration_enabled():
+ 		"integrations": {
+ 			"twilio": bool(frappe.db.get_single_value("CRM Twilio Settings", "enabled")),
+ 			"exotel": bool(frappe.db.get_single_value("CRM Exotel Settings", "enabled")),
++			"telnyx": bool(frappe.db.get_single_value("CRM Telnyx Settings", "enabled")),
+ 		},
+ 		"default_calling_medium": get_user_default_calling_medium(),
+ 	}
+diff --git a/crm/integrations/telnyx/__init__.py b/crm/integrations/telnyx/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/crm/integrations/telnyx/api.py b/crm/integrations/telnyx/api.py
+new file mode 100644
+index 0000000..719a519
+--- /dev/null
++++ b/crm/integrations/telnyx/api.py
+@@ -0,0 +1,244 @@
++import json
++from datetime import datetime
++from zoneinfo import ZoneInfo
++
++import frappe
++import requests
++from frappe import _
++from frappe.utils import get_datetime, get_system_timezone, time_diff_in_seconds
++
++from crm.integrations.api import find_contact_by_phone_number
++
++from .handler import (
++	encode_state,
++	find_attender,
++	get_client,
++	get_credential,
++	get_settings,
++	phone_number,
++	read_agent,
++	sign_agent,
++	sip_address,
++	verify_webhook,
++	webhook_url,
++)
++
++FINAL_STATUSES = ("Completed", "Failed", "Busy", "No Answer", "Canceled")
++
++
++@frappe.whitelist()
++def generate_access_token():
++	"""Login token for the browser SDK, for the current user only."""
++	user = frappe.session.user
++	if not frappe.has_permission("CRM Call Log", "create"):
++		frappe.throw(_("Not permitted"), frappe.PermissionError)
++
++	from_number = frappe.db.get_value("CRM Telephony Agent", user, "telnyx_number")
++	if not from_number:
++		return {"ok": False, "error": _("No Telnyx number is assigned to you")}
++
++	credential_id, _sip_username = get_credential(user)
++	return {
++		"ok": True,
++		"token": get_client().telephony_credentials.create_token(credential_id),
++		"from_number": from_number,
++		"client_state": sign_agent(user),
++	}
++
++
++# Telnyx calls this without a session. The signature check is the authentication.
++@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
++def webhook():
++	raw = frappe.request.get_data(as_text=True)
++	verify_webhook(raw, frappe.request.headers)
++
++	data = json.loads(raw)["data"]
++	handler = {
++		"call.initiated": on_initiated,
++		"call.bridged": on_bridged,
++		"call.hangup": on_hangup,
++		"call.recording.saved": on_recording_saved,
++	}.get(data["event_type"])
++
++	if handler:
++		handler(data["payload"], data.get("occurred_at"))
++
++
++def on_initiated(payload: dict, occurred_at: str | None):
++	settings = get_settings()
++	connection = payload.get("connection_id")
++
++	# a call placed from the browser is held ("parked") until we route it
++	if connection == settings.credential_connection_id and payload.get("state") == "parked":
++		route_outgoing(payload, settings)
++	# the leg we create when routing has direction "outgoing", so it is skipped here
++	elif connection == settings.call_control_app_id and payload.get("direction") == "incoming":
++		route_incoming(payload, settings)
++
++
++def route_outgoing(payload: dict, settings):
++	client = get_client(settings)
++	call_control_id = payload["call_control_id"]
++	user = read_agent(payload.get("client_state"))
++	from_number = user and frappe.db.get_value("CRM Telephony Agent", user, "telnyx_number")
++	to_number = phone_number(payload.get("to"))
++
++	if not from_number or not to_number.startswith("+"):
++		client.calls.actions.hangup(call_control_id)
++		return
++
++	create_call_log(
++		payload["call_session_id"],
++		type="Outgoing",
++		caller=user,
++		to=to_number,
++		**{"from": from_number},
++	)
++	transfer(client, call_control_id, to=to_number, from_=from_number, settings=settings)
++
++
++def route_incoming(payload: dict, settings):
++	client = get_client(settings)
++	call_control_id = payload["call_control_id"]
++	from_number = phone_number(payload.get("from"))
++	to_number = phone_number(payload.get("to"))
++	agent = find_attender(to_number, from_number)
++
++	create_call_log(
++		payload["call_session_id"],
++		type="Incoming",
++		receiver=agent.name if agent else None,
++		to=to_number,
++		**{"from": from_number},
++	)
++
++	if not agent:
++		client.calls.actions.reject(call_control_id, cause="USER_BUSY")
++		return
++
++	if agent.call_receiving_device == "Phone":
++		destination = agent.mobile_no
++	else:
++		destination = sip_address(agent.telnyx_sip_username)
++	transfer(client, call_control_id, to=destination, from_=from_number, settings=settings)
++
++
++def transfer(client, call_control_id: str, *, to: str, from_: str, settings):
++	options = {}
++	if settings.record_calls:
++		options = {"record": "record-from-answer", "record_format": "mp3"}
++
++	client.calls.actions.transfer(
++		call_control_id,
++		to=to,
++		from_=from_,
++		timeout_secs=30,
++		# Telnyx ignores a repeat, so a redelivered webhook does not dial twice
++		command_id=f"crm-transfer-{call_control_id}"[:255],
++		client_state=encode_state({"leg": "caller"}),
++		target_leg_client_state=encode_state({"leg": "callee"}),
++		webhook_url=webhook_url(),
++		**options,
++	)
++
++
++def create_call_log(call_id: str, **fields):
++	if frappe.db.exists("CRM Call Log", call_id):
++		return
++
++	call_log = frappe.get_doc(
++		{
++			"doctype": "CRM Call Log",
++			"id": call_id,
++			"status": "Ringing",
++			"telephony_medium": "Telnyx",
++			**fields,
++		}
++	)
++	link_contact(fields["to"] if fields["type"] == "Outgoing" else fields["from"], call_log)
++	call_log.insert(ignore_permissions=True, ignore_if_duplicate=True)
++	frappe.db.commit()  # later webhooks for this call must find the log  # nosemgrep
++
++
++def link_contact(number: str, call_log):
++	contact = find_contact_by_phone_number(number)
++	if not contact.get("name"):
++		return
++	if contact.get("lead"):
++		call_log.link_with_reference_doc("CRM Lead", contact["lead"])
++	elif contact.get("deal"):
++		call_log.link_with_reference_doc("CRM Deal", contact["deal"])
++	else:
++		call_log.link_with_reference_doc("Contact", contact["name"])
++
++
++def on_bridged(payload: dict, occurred_at: str | None):
++	call_log = get_call_log(payload)
++	if not call_log or call_log.status in FINAL_STATUSES or call_log.status == "In Progress":
++		return
++	call_log.status = "In Progress"
++	call_log.start_time = to_system_time(occurred_at)
++	call_log.save(ignore_permissions=True)
++
++
++def on_hangup(payload: dict, occurred_at: str | None):
++	call_log = get_call_log(payload)
++	# both legs report a hangup; the first one decides
++	if not call_log or call_log.status in FINAL_STATUSES:
++		return
++
++	call_log.end_time = to_system_time(occurred_at)
++	if call_log.status == "In Progress":
++		call_log.status = "Completed"
++		call_log.duration = time_diff_in_seconds(call_log.end_time, get_datetime(call_log.start_time))
++	else:
++		call_log.status = {
++			"user_busy": "Busy",
++			"timeout": "No Answer",
++			"originator_cancel": "Canceled",
++			"normal_clearing": "No Answer",
++		}.get(payload.get("hangup_cause"), "Failed")
++	call_log.save(ignore_permissions=True)
++
++
++def on_recording_saved(payload: dict, occurred_at: str | None):
++	url = (payload.get("recording_urls") or {}).get("mp3")
++	if url and get_call_log(payload):
++		# Telnyx download links expire within minutes, so keep our own copy
++		frappe.enqueue(
++			"crm.integrations.telnyx.api.save_recording",
++			queue="short",
++			call_id=payload["call_session_id"],
++			url=url,
++		)
++
++
++def save_recording(call_id: str, url: str):
++	response = requests.get(url, timeout=60)
++	response.raise_for_status()
++	# the job runs as Guest, the user of the webhook request
++	file = frappe.get_doc(
++		{
++			"doctype": "File",
++			"file_name": f"telnyx-{call_id}.mp3",
++			"attached_to_doctype": "CRM Call Log",
++			"attached_to_name": call_id,
++			"is_private": 1,
++			"content": response.content,
++		}
++	).insert(ignore_permissions=True)
++	frappe.db.set_value("CRM Call Log", call_id, "recording_url", file.file_url)
++
++
++def get_call_log(payload: dict):
++	call_id = payload.get("call_session_id")
++	if call_id and frappe.db.exists("CRM Call Log", call_id):
++		# lock: the two legs' webhooks can arrive at the same moment
++		return frappe.get_doc("CRM Call Log", call_id, for_update=True)
++	return None
++
++
++def to_system_time(timestamp: str | None) -> str:
++	moment = datetime.fromisoformat((timestamp or "").replace("Z", "+00:00")) if timestamp else None
++	moment = moment or datetime.now(ZoneInfo("UTC"))
++	return moment.astimezone(ZoneInfo(get_system_timezone())).strftime("%Y-%m-%d %H:%M:%S")
+diff --git a/crm/integrations/telnyx/handler.py b/crm/integrations/telnyx/handler.py
+new file mode 100644
+index 0000000..d3baef9
+--- /dev/null
++++ b/crm/integrations/telnyx/handler.py
+@@ -0,0 +1,107 @@
++import base64
++import hashlib
++import hmac
++import json
++
++import frappe
++from frappe import _
++from frappe.utils.password import get_encryption_key
++from telnyx import Telnyx
++
++from crm.utils.site_url import get_site_url
++
++from ..twilio.twilio_handler import get_the_call_attender
++
++WEBHOOK_PATH = "/api/method/crm.integrations.telnyx.api.webhook"
++
++
++def get_settings():
++	settings = frappe.get_cached_doc("CRM Telnyx Settings")
++	if not settings.enabled:
++		frappe.throw(_("Telnyx integration is not enabled"))
++	return settings
++
++
++def get_client(settings=None) -> Telnyx:
++	settings = settings or get_settings()
++	return Telnyx(api_key=settings.get_password("api_key"), timeout=10)
++
++
++def verify_webhook(payload: str, headers) -> None:
++	"""Raise unless the raw body carries a valid, recent Telnyx ED25519 signature."""
++	settings = get_settings()
++	try:
++		Telnyx(api_key="unused").webhooks.unwrap(payload, headers=dict(headers), key=settings.public_key)
++	except ValueError:
++		frappe.throw(_("Invalid Telnyx webhook signature"), frappe.PermissionError)
++
++
++def webhook_url() -> str:
++	return get_site_url(WEBHOOK_PATH)
++
++
++def _signature(user: str) -> str:
++	return hmac.new(get_encryption_key().encode(), f"telnyx:{user}".encode(), hashlib.sha256).hexdigest()
++
++
++def sign_agent(user: str) -> str:
++	"""client_state for the browser to send back, so a webhook can tell which user is calling."""
++	return encode_state({"user": user, "sig": _signature(user)})
++
++
++def read_agent(client_state: str | None) -> str | None:
++	try:
++		state = json.loads(base64.b64decode(client_state or ""))
++		user = state["user"]
++		if hmac.compare_digest(state["sig"], _signature(user)):
++			return user
++	except (ValueError, KeyError, TypeError):
++		pass
++	return None
++
++
++def encode_state(data: dict) -> str:
++	return base64.b64encode(json.dumps(data).encode()).decode()
++
++
++def phone_number(value: str | None) -> str:
++	"""`sip:+14035550100@host` -> `+14035550100`."""
++	return (value or "").removeprefix("sip:").split("@")[0]
++
++
++def sip_address(sip_username: str) -> str:
++	return f"sip:{sip_username}@sip.telnyx.com"
++
++
++def get_credential(user: str) -> tuple[str, str]:
++	"""The user's own telephony credential (id, sip_username), created on first use."""
++	credential_id, sip_username = frappe.db.get_value(
++		"CRM Telephony Agent", user, ["telnyx_credential_id", "telnyx_sip_username"]
++	)
++	if credential_id and sip_username:
++		return credential_id, sip_username
++
++	settings = get_settings()
++	credential = (
++		get_client(settings)
++		.telephony_credentials.create(connection_id=settings.credential_connection_id, name=user)
++		.data
++	)
++	frappe.db.set_value(
++		"CRM Telephony Agent",
++		user,
++		{"telnyx_credential_id": credential.id, "telnyx_sip_username": credential.sip_username},
++	)
++	return credential.id, credential.sip_username
++
++
++def find_attender(to_number: str, from_number: str) -> dict | None:
++	"""The agent who should take a call to `to_number`."""
++	agents = frappe.get_all(
++		"CRM Telephony Agent",
++		filters={"telnyx_number": to_number},
++		fields=["name", "call_receiving_device", "mobile_no", "telnyx_sip_username"],
++	)
++	# a computer can only ring once it has signed in and been given a credential
++	owners = {a.name: a for a in agents if a.call_receiving_device == "Phone" or a.telnyx_sip_username}
++	return get_the_call_attender(owners, from_number)
+diff --git a/frontend/package.json b/frontend/package.json
+index 8203f34..2f6cb4a 100644
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -21,6 +21,7 @@
+     "@headlessui/vue": "^1.7.23",
+     "@tiptap/core": "^3.26.0",
+     "@tiptap/extension-paragraph": "^3.26.0",
++    "@telnyx/webrtc": "^2.29.0",
+     "@twilio/voice-sdk": "^2.10.2",
+     "@vitejs/plugin-vue": "^6.0.8",
+     "@vitejs/plugin-vue-jsx": "^5.1.6",
+diff --git a/frontend/src/components/Settings/Telephony/TelephonyPage.vue b/frontend/src/components/Settings/Telephony/TelephonyPage.vue
+index 13d4972..402859f 100644
+--- a/frontend/src/components/Settings/Telephony/TelephonyPage.vue
++++ b/frontend/src/components/Settings/Telephony/TelephonyPage.vue
+@@ -11,11 +11,16 @@
+     v-else-if="step === 'exotel-settings'"
+     @updateStep="updateStep"
+   />
++  <TelnyxSettings
++    v-else-if="step === 'telnyx-settings'"
++    @updateStep="updateStep"
++  />
+ </template>
+ <script setup>
+ import TelephonySettings from './TelephonySettings.vue'
+ import ExotelSettings from './ExotelSettings.vue'
+ import TwilioSettings from './TwilioSettings.vue'
++import TelnyxSettings from './TelnyxSettings.vue'
+ import { ref } from 'vue'
+ 
+ const step = ref('telephony-settings')
+diff --git a/frontend/src/components/Settings/Telephony/TelephonySettings.vue b/frontend/src/components/Settings/Telephony/TelephonySettings.vue
+index 0d9fa29..51fd7c2 100644
+--- a/frontend/src/components/Settings/Telephony/TelephonySettings.vue
++++ b/frontend/src/components/Settings/Telephony/TelephonySettings.vue
+@@ -50,6 +50,7 @@
+               { label: __(''), value: '' },
+               { label: __('Twilio'), value: 'Twilio' },
+               { label: __('Exotel'), value: 'Exotel' },
++              { label: __('Telnyx'), value: 'Telnyx' },
+             ]"
+             :placeholder="__('Select Medium')"
+           />
+@@ -155,6 +156,27 @@
+         </div>
+       </div>
+ 
++      <div
++        v-if="isEnabled('telnyx')"
++        class="flex items-center justify-between gap-8 py-3 pl-2 pr-1"
++      >
++        <div class="flex flex-col">
++          <div class="text-p-base-medium text-ink-gray-7 truncate">
++            {{ __('Telnyx Number') }}
++          </div>
++          <div class="text-p-sm text-ink-gray-5">
++            {{ __('Your caller ID, with country code (e.g. +14035550100)') }}
++          </div>
++        </div>
++        <div>
++          <FormControl
++            v-model="telephonyAgent.doc.telnyx_number"
++            class="flex-1 truncate w-44 p-1"
++            :placeholder="__('Enter Telnyx Number')"
++          />
++        </div>
++      </div>
++
+       <div
+         v-if="isManager()"
+         class="flex items-center justify-between text-lg-semibold text-ink-gray-8 mt-4 py-3 px-2"
+@@ -210,6 +232,33 @@
+           @click="emit('updateStep', 'exotel-settings')"
+         />
+       </div>
++
++      <div
++        v-if="isManager()"
++        class="h-px border-t mx-2 border-outline-elevation-2"
++      />
++
++      <div
++        v-if="isManager()"
++        class="flex items-center justify-between py-3 px-2"
++      >
++        <div class="flex flex-col gap-1">
++          <span class="text-base-medium text-ink-gray-8">
++            {{ __('Telnyx') }}
++          </span>
++          <span class="text-p-sm text-ink-gray-6">
++            {{
++              __('Configure your Telnyx telephony integration settings here')
++            }}
++          </span>
++        </div>
++        <Button
++          :label="
++            isEnabled('telnyx') ? __('Update Configuration') : __('Configure')
++          "
++          @click="emit('updateStep', 'telnyx-settings')"
++        />
++      </div>
+     </div>
+     <ErrorMessage
+       :message="isNewDoc ? insertResource.error : telephonyAgent.save?.error"
+diff --git a/frontend/src/components/Settings/Telephony/TelnyxSettings.vue b/frontend/src/components/Settings/Telephony/TelnyxSettings.vue
+new file mode 100644
+index 0000000..0f72134
+--- /dev/null
++++ b/frontend/src/components/Settings/Telephony/TelnyxSettings.vue
+@@ -0,0 +1,120 @@
++<template>
++  <SettingsLayoutBase>
++    <template #title>
++      <div class="flex gap-1 items-center">
++        <Button
++          variant="ghost"
++          icon-left="lucide-chevron-left"
++          :label="__('Telnyx Settings')"
++          size="md"
++          class="cursor-pointer -ml-4 hover:bg-transparent focus:bg-transparent focus:outline-none focus:ring-0 text-2xl-semibold hover:opacity-70 !pr-0 !max-w-96 !justify-start"
++          @click="emit('updateStep', 'telephony-settings')"
++        />
++        <Badge
++          v-if="isDirty"
++          :label="__('Not Saved')"
++          variant="subtle"
++          theme="amber"
++        />
++      </div>
++    </template>
++    <template #header-actions>
++      <div v-if="telnyx.doc?.enabled" class="flex gap-2">
++        <Button :label="__('Disable')" variant="subtle" @click="disable" />
++        <Button
++          variant="solid"
++          :label="__('Update')"
++          :loading="telnyx.save.loading"
++          :disabled="!isDirty"
++          @click="update"
++        />
++      </div>
++    </template>
++    <template #content>
++      <div v-if="telnyx.doc" class="h-full">
++        <div v-if="telnyx.doc.enabled" class="space-y-4">
++          <div class="grid grid-cols-2 gap-4">
++            <Password
++              v-model="telnyx.doc.api_key"
++              :label="__('API Key')"
++              placeholder="************"
++              required
++            />
++            <FormControl
++              v-model="telnyx.doc.public_key"
++              :label="__('Public Key')"
++              required
++              autocomplete="off"
++            />
++            <FormControl
++              v-model="telnyx.doc.credential_connection_id"
++              :label="__('Credential Connection ID')"
++              required
++              autocomplete="off"
++            />
++            <FormControl
++              v-model="telnyx.doc.call_control_app_id"
++              :label="__('Call Control Application ID')"
++              required
++              autocomplete="off"
++            />
++          </div>
++          <div class="flex items-center justify-between">
++            <div class="text-p-base-medium text-ink-gray-7">
++              {{ __('Record Calls') }}
++            </div>
++            <Switch v-model="telnyx.doc.record_calls" size="sm" />
++          </div>
++          <ErrorMessage :message="telnyx.save.error" />
++        </div>
++        <div v-else class="flex flex-col items-center gap-3 pt-32 text-center">
++          <span class="text-lg-medium text-ink-gray-8">
++            {{ __('Telnyx Integration Disabled') }}
++          </span>
++          <Button :label="__('Enable')" variant="solid" @click="enable" />
++        </div>
++      </div>
++      <div v-else class="flex items-center justify-center mt-[35%]">
++        <LoadingIndicator class="size-6" />
++      </div>
++    </template>
++  </SettingsLayoutBase>
++</template>
++<script setup>
++import { setEnabled } from '@/composables/telephony'
++import { useDocument } from '@/data/document'
++import { ErrorMessage, Switch } from 'frappe-ui'
++import { computed } from 'vue'
++
++const emit = defineEmits(['updateStep'])
++
++const { document: telnyx } = useDocument(
++  'CRM Telnyx Settings',
++  'CRM Telnyx Settings',
++)
++
++function enable() {
++  telnyx.doc.enabled = true
++}
++
++function disable() {
++  telnyx.doc.enabled = false
++  update()
++}
++
++function update() {
++  telnyx.save.submit(null, {
++    onSuccess: () => {
++      setEnabled('telnyx', telnyx.doc.enabled)
++      telnyx.reload()
++    },
++  })
++}
++
++const isDirty = computed(
++  () =>
++    telnyx.doc &&
++    telnyx.originalDoc &&
++    JSON.stringify(telnyx.doc) !== JSON.stringify(telnyx.originalDoc),
++)
++</script>
+diff --git a/frontend/src/components/Telephony/CallUI.vue b/frontend/src/components/Telephony/CallUI.vue
+index e126a39..5537e88 100644
+--- a/frontend/src/components/Telephony/CallUI.vue
++++ b/frontend/src/components/Telephony/CallUI.vue
+@@ -1,6 +1,7 @@
+ <template>
+   <TwilioCallUI ref="twilio" />
+   <ExotelCallUI ref="exotel" />
++  <TelnyxCallUI ref="telnyx" />
+   <Dialog
+     v-model:open="show"
+     :title="__('Make Call')"
+@@ -23,7 +24,7 @@
+           v-model="callMedium"
+           type="select"
+           :label="__('Calling Medium')"
+-          :options="['Twilio', 'Exotel']"
++          :options="['Twilio', 'Exotel', 'Telnyx']"
+         />
+         <div class="flex flex-col gap-1">
+           <FormControl
+@@ -45,6 +46,7 @@
+ <script setup>
+ import TwilioCallUI from '@/components/Telephony/TwilioCallUI.vue'
+ import ExotelCallUI from '@/components/Telephony/ExotelCallUI.vue'
++import TelnyxCallUI from '@/components/Telephony/TelnyxCallUI.vue'
+ import { defaultCallingMedium, useTelephony } from '@/composables/telephony'
+ import { globalStore } from '@/stores/global'
+ import { FormControl, call, toast } from 'frappe-ui'
+@@ -55,6 +57,7 @@ const { isEnabled, isAnyEnabled } = useTelephony()
+ 
+ const twilio = ref(null)
+ const exotel = ref(null)
++const telnyx = ref(null)
+ 
+ const callMedium = ref('Twilio')
+ const isDefaultMedium = ref(false)
+@@ -66,6 +69,7 @@ const enabledIntegrations = computed(() =>
+   [
+     { key: 'twilio', label: 'Twilio', ref: twilio },
+     { key: 'exotel', label: 'Exotel', ref: exotel },
++    { key: 'telnyx', label: 'Telnyx', ref: telnyx },
+   ].filter(({ key }) => isEnabled(key)),
+ )
+ 
+@@ -97,6 +101,10 @@ function makeCallUsing() {
+   if (callMedium.value === 'Exotel') {
+     exotel.value.makeOutgoingCall(mobileNumber.value)
+   }
++
++  if (callMedium.value === 'Telnyx') {
++    telnyx.value.makeOutgoingCall(mobileNumber.value)
++  }
+   show.value = false
+ }
+ 
+diff --git a/frontend/src/components/Telephony/TelnyxCallUI.vue b/frontend/src/components/Telephony/TelnyxCallUI.vue
+new file mode 100644
+index 0000000..2d235f7
+--- /dev/null
++++ b/frontend/src/components/Telephony/TelnyxCallUI.vue
+@@ -0,0 +1,207 @@
++<template>
++  <audio id="telnyx-remote-audio" autoplay />
++  <div
++    v-if="state"
++    class="fixed bottom-6 right-6 z-20 flex w-64 flex-col items-center gap-3 rounded-6 bg-surface-gray-10 p-4 text-ink-gray-2 shadow-2xl"
++  >
++    <div class="flex flex-col items-center gap-1">
++      <div class="text-2xl-medium">
++        {{ contact?.full_name ?? __('Unknown') }}
++      </div>
++      <div class="text-sm text-ink-gray-5">{{ number }}</div>
++      <div class="text-base">{{ statusLabel }}</div>
++    </div>
++    <div class="flex gap-2">
++      <Button
++        v-if="state === 'incoming'"
++        variant="solid"
++        theme="green"
++        :label="__('Accept')"
++        @click="accept"
++      />
++      <Button
++        v-if="state === 'active'"
++        :icon="muted ? 'lucide-mic-off' : 'lucide-mic'"
++        :tooltip="muted ? __('Unmute') : __('Mute')"
++        @click="toggleMute"
++      />
++      <Button
++        v-if="state === 'active'"
++        :icon="NoteIcon"
++        :tooltip="__('Add a Note')"
++        @click="openNoteModal"
++      />
++      <Button
++        variant="solid"
++        theme="red"
++        :label="state === 'incoming' ? __('Reject') : __('Hang Up')"
++        @click="hangUp"
++      />
++    </div>
++  </div>
++</template>
++
++<script setup>
++import NoteIcon from '@/components/Icons/NoteIcon.vue'
++import { useDoctypeModal } from '@/composables/doctypeModal'
++import { TelnyxRTC } from '@telnyx/webrtc'
++import { useTelemetry } from '@framework/ui/telemetry'
++import { call, toast } from 'frappe-ui'
++import { computed, onBeforeUnmount, ref } from 'vue'
++
++const TOKEN_EXPIRING_SOON = 34001
++
++const { capture } = useTelemetry()
++const { showModal } = useDoctypeModal()
++
++let client = null
++let activeCall = null
++let fromNumber = ''
++let clientState = ''
++let ready = false
++
++// '', 'calling', 'incoming' or 'active'
++const state = ref('')
++const number = ref('')
++const contact = ref(null)
++const muted = ref(false)
++let note = { name: '' }
++
++const statusLabel = computed(
++  () =>
++    ({
++      calling: __('Calling...'),
++      incoming: __('Incoming call...'),
++      active: __('On call'),
++    })[state.value],
++)
++
++async function fetchToken() {
++  const data = await call('crm.integrations.telnyx.api.generate_access_token')
++  if (!data.ok) throw new Error(data.error)
++  fromNumber = data.from_number
++  clientState = data.client_state
++  return data.token
++}
++
++async function setup() {
++  if (client) return
++  try {
++    client = new TelnyxRTC({ login_token: await fetchToken() })
++  } catch (error) {
++    console.warn('Telnyx:', error.message)
++    return
++  }
++  client.remoteElement = 'telnyx-remote-audio'
++  client.on('telnyx.ready', () => (ready = true))
++  client.on('telnyx.error', (event) => console.error('Telnyx:', event))
++  client.on('telnyx.warning', async ({ warning }) => {
++    if (warning.code !== TOKEN_EXPIRING_SOON) return
++    await client.login({ creds: { login_token: await fetchToken() } })
++  })
++  client.on('telnyx.notification', onNotification)
++  client.connect()
++}
++
++function onNotification({ type, call: updated }) {
++  if (type !== 'callUpdate' || !updated) return
++  // a second call while busy is declined, so the current one is not replaced
++  if (activeCall && updated.id !== activeCall.id) {
++    if (updated.state === 'ringing' && updated.direction === 'inbound') {
++      updated.hangup()
++    }
++    return
++  }
++
++  if (updated.state === 'ringing' && updated.direction === 'inbound') {
++    activeCall = updated
++    state.value = 'incoming'
++    showContact(updated.options.remoteCallerNumber)
++  } else if (updated.state === 'active') {
++    activeCall = updated
++    state.value = 'active'
++  } else if (['hangup', 'destroy'].includes(updated.state)) {
++    reset()
++  }
++}
++
++async function showContact(phoneNumber) {
++  number.value = phoneNumber
++  contact.value = await call(
++    'crm.integrations.api.get_contact_by_phone_number',
++    { phone_number: phoneNumber },
++  )
++}
++
++function makeOutgoingCall(phoneNumber) {
++  if (!client || !ready) {
++    toast.error(__('Telnyx is not connected yet'))
++    return
++  }
++  if (activeCall) return
++
++  // Telnyx needs E.164, e.g. +14035550100
++  const destination = phoneNumber.replace(/[^\d+]/g, '')
++  if (!destination.startsWith('+')) {
++    toast.error(__('Enter the number with its country code, starting with +'))
++    return
++  }
++
++  state.value = 'calling'
++  showContact(destination)
++  activeCall = client.newCall({
++    destinationNumber: destination,
++    callerNumber: fromNumber,
++    clientState,
++    audio: true,
++  })
++  capture('make_outgoing_call')
++}
++
++function accept() {
++  activeCall.answer()
++}
++
++function hangUp() {
++  activeCall?.hangup()
++  reset()
++}
++
++function toggleMute() {
++  muted.value ? activeCall.unmuteAudio() : activeCall.muteAudio()
++  muted.value = !muted.value
++}
++
++function openNoteModal() {
++  const callId = activeCall.telnyxIDs.telnyxSessionId
++  showModal({
++    name: note.name || null,
++    doctype: 'CRM Call Log',
++    title: 'Call Log',
++    callbacks: {
++      afterInsert: async (saved) => {
++        note = saved
++        await call('crm.integrations.api.add_note_to_call_log', {
++          call_sid: callId,
++          note: saved,
++        })
++        capture('note_created')
++      },
++      afterUpdate: (saved) => (note = saved),
++    },
++  })
++}
++
++function reset() {
++  activeCall = null
++  state.value = ''
++  number.value = ''
++  contact.value = null
++  muted.value = false
++  note = { name: '' }
++}
++
++onBeforeUnmount(() => client?.disconnect())
++
++defineExpose({ makeOutgoingCall, setup })
++</script>
+diff --git a/frontend/yarn.lock b/frontend/yarn.lock
+index b65741c..a12497c 100644
+--- a/frontend/yarn.lock
++++ b/frontend/yarn.lock
+@@ -1522,6 +1522,14 @@
+   resolved "https://registry.yarnpkg.com/@oxc-project/types/-/types-0.142.0.tgz#0b4bd7841ef3dd267a69184b97452cc0b313fb52"
+   integrity sha512-7W+2q5AKQVU36fkaryontrHn3YDt1RyUYXatw9i5H8ocYe2sPKSFB6eS8WNPeRKiN1qAWWZUPm7gwFzJGrccqQ==
+ 
++"@peermetrics/webrtc-stats@^5.9.0":
++  version "5.9.0"
++  resolved "https://registry.yarnpkg.com/@peermetrics/webrtc-stats/-/webrtc-stats-5.9.0.tgz#cb6a2f32e2bc4d5abe0977f3635ecd83ed09e7ad"
++  integrity sha512-eQYGGdj+H4MUEuwbccy9bxRV3uAqPM5+Say9PSx/alrtv5ccmKCqGfLbqXrRJ/qThZvjZNBna5K/YnCWoaTQBw==
++  dependencies:
++    events "^3.3.0"
++    uuid "^8.3.2"
++
+ "@popperjs/core@^2.9.0":
+   version "2.11.8"
+   resolved "https://registry.yarnpkg.com/@popperjs/core/-/core-2.11.8.tgz#6b79032e760a0899cd4204710beede972a3a185f"
+@@ -1824,6 +1832,15 @@
+   dependencies:
+     "@tanstack/virtual-core" "3.13.23"
+ 
++"@telnyx/webrtc@^2.29.0":
++  version "2.29.0"
++  resolved "https://registry.yarnpkg.com/@telnyx/webrtc/-/webrtc-2.29.0.tgz#96c455bf05ebba2968209cdf08ee0697034a7e1b"
++  integrity sha512-qqudpfiCW95c+sMy5y4iICig3CxBxSpXqop9Mz2d65Fz/Hoa+I/2Dzbbhi7eQIppl+0lrIG/Iey2oOyFFM/esQ==
++  dependencies:
++    "@peermetrics/webrtc-stats" "^5.9.0"
++    loglevel "^1.6.8"
++    uuid "^7.0.3"
++
+ "@tiptap/core@^3.26.0", "@tiptap/core@^3.27.0":
+   version "3.27.0"
+   resolved "https://registry.yarnpkg.com/@tiptap/core/-/core-3.27.0.tgz#353eafd39ac803a39c6f6b94b810e289c0dc54a0"
+@@ -3646,7 +3663,7 @@ eta@^4.5.1:
+   resolved "https://registry.yarnpkg.com/eta/-/eta-4.6.0.tgz#9bf9adb6d5833f3359c7ead1d57109e6064b9430"
+   integrity sha512-lW6is4T1NFOYnmqGZIfvixqj7A7sSvScF+DN8EK6K58xI5MZ5UvYe0GjopxOXQtZvUn4eDdVuZ8XSoYWTMEKwA==
+ 
+-events@3.3.0:
++events@3.3.0, events@^3.3.0:
+   version "3.3.0"
+   resolved "https://registry.yarnpkg.com/events/-/events-3.3.0.tgz#31a95ad0a924e2d2c419a813aeb2c4e878ea7400"
+   integrity sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==
+@@ -4591,7 +4608,7 @@ lodash@^4.18.1:
+   resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz#ff2b66c1f6326d59513de2407bf881439812771c"
+   integrity sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==
+ 
+-loglevel@1.9.2:
++loglevel@1.9.2, loglevel@^1.6.8:
+   version "1.9.2"
+   resolved "https://registry.yarnpkg.com/loglevel/-/loglevel-1.9.2.tgz#c2e028d6c757720107df4e64508530db6621ba08"
+   integrity sha512-HgMmCqIJSAKqo68l0rS2AanEWfkxaZ5wNiEFb5ggm08lDs9Xl2KxBlX3PTcaD2chBM1gXAYf491/M2Rv8Jwayg==
+@@ -6110,6 +6127,16 @@ util-deprecate@^1.0.2:
+   resolved "https://registry.yarnpkg.com/util-deprecate/-/util-deprecate-1.0.2.tgz#450d4dc9fa70de732762fbd2d4a28981419a0ccf"
+   integrity sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==
+ 
++uuid@^7.0.3:
++  version "7.0.3"
++  resolved "https://registry.yarnpkg.com/uuid/-/uuid-7.0.3.tgz#c5c9f2c8cf25dc0a372c4df1441c41f5bd0c680b"
++  integrity sha512-DPSke0pXhTZgoF/d+WSt2QaKMCFSfx7QegxEWT+JOuHF5aWrKEn0G+ztjuJg/gG8/ItK+rbPCD/yNv8yyih6Cg==
++
++uuid@^8.3.2:
++  version "8.3.2"
++  resolved "https://registry.yarnpkg.com/uuid/-/uuid-8.3.2.tgz#80d5b5ced271bb9af6c445f21a1a04c606cefbe2"
++  integrity sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==
++
+ vite-plugin-pwa@^1.3.0:
+   version "1.3.0"
+   resolved "https://registry.yarnpkg.com/vite-plugin-pwa/-/vite-plugin-pwa-1.3.0.tgz#98f06224027479c541dafb1fd474d907a12039bd"
+diff --git a/pyproject.toml b/pyproject.toml
+index aef29cd..029bc51 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -10,6 +10,7 @@ dynamic = ["version"]
+ dependencies = [
+     # "frappe~=16.0.0" # Installed and managed by bench.
+     "twilio==8.5.0",
++    "telnyx[webhooks]>=4.195,<5",
+     "requests>=2.28.0",
+     # Public Suffix List lookups for the enrichment crawler's same-site scoping
+     # (registrable_domain). Pinned to its bundled PSL snapshot at runtime -- no
+ ]

@@ -50,6 +50,7 @@
               { label: __(''), value: '' },
               { label: __('Twilio'), value: 'Twilio' },
               { label: __('Exotel'), value: 'Exotel' },
+              { label: __('Telnyx'), value: 'Telnyx' },
             ]"
             :placeholder="__('Select Medium')"
           />
@@ -156,6 +157,27 @@
       </div>
 
       <div
+        v-if="isEnabled('telnyx')"
+        class="flex items-center justify-between gap-8 py-3 pl-2 pr-1"
+      >
+        <div class="flex flex-col">
+          <div class="text-p-base-medium text-ink-gray-7 truncate">
+            {{ __('Telnyx Number') }}
+          </div>
+          <div class="text-p-sm text-ink-gray-5">
+            {{ __('Your caller ID, with country code (e.g. +14035550100)') }}
+          </div>
+        </div>
+        <div>
+          <FormControl
+            v-model="telephonyAgent.doc.telnyx_number"
+            class="flex-1 truncate w-44 p-1"
+            :placeholder="__('Enter Telnyx Number')"
+          />
+        </div>
+      </div>
+
+      <div
         v-if="isManager()"
         class="flex items-center justify-between text-lg-semibold text-ink-gray-8 mt-4 py-3 px-2"
       >
@@ -208,6 +230,33 @@
             isEnabled('exotel') ? __('Update Configuration') : __('Configure')
           "
           @click="emit('updateStep', 'exotel-settings')"
+        />
+      </div>
+
+      <div
+        v-if="isManager()"
+        class="h-px border-t mx-2 border-outline-elevation-2"
+      />
+
+      <div
+        v-if="isManager()"
+        class="flex items-center justify-between py-3 px-2"
+      >
+        <div class="flex flex-col gap-1">
+          <span class="text-base-medium text-ink-gray-8">
+            {{ __('Telnyx') }}
+          </span>
+          <span class="text-p-sm text-ink-gray-6">
+            {{
+              __('Configure your Telnyx telephony integration settings here')
+            }}
+          </span>
+        </div>
+        <Button
+          :label="
+            isEnabled('telnyx') ? __('Update Configuration') : __('Configure')
+          "
+          @click="emit('updateStep', 'telnyx-settings')"
         />
       </div>
     </div>

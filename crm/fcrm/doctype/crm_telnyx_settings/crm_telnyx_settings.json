@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "record_calls",
+  "section_break_api",
+  "api_key",
+  "public_key",
+  "column_break_ids",
+  "credential_connection_id",
+  "call_control_app_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "record_calls",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Record Calls"
+  },
+  {
+   "fieldname": "section_break_api",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key"
+  },
+  {
+   "fieldname": "public_key",
+   "fieldtype": "Data",
+   "label": "Public Key"
+  },
+  {
+   "fieldname": "column_break_ids",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "credential_connection_id",
+   "fieldtype": "Data",
+   "label": "Credential Connection ID"
+  },
+  {
+   "fieldname": "call_control_app_id",
+   "fieldtype": "Data",
+   "label": "Call Control Application ID"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-27 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "CRM Telnyx Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
